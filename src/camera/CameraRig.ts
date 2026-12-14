@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { orbitDelta } from '../input/axes';
 import { terrainHeight } from '../terrain/world';
 
 export type CameraMode = 'chase' | 'orbit';
@@ -10,9 +11,11 @@ export type CameraMode = 'chase' | 'orbit';
  */
 export class CameraRig {
   mode: CameraMode = 'chase';
-  distance = 8.6;
+  distance = 6.4;
+  /** When true, dragging the mouse up pitches the view down. */
+  invertY = false;
   private yaw = 0.4;
-  private pitch = 0.42;
+  private pitch = 0.38;
   private readonly smooth = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
   private photoTarget = new THREE.Vector3();
@@ -20,13 +23,20 @@ export class CameraRig {
 
   constructor(private readonly camera: THREE.PerspectiveCamera) {}
 
+  /** Drop the smoothed position so the next update sits on the truck. */
+  cut(): void {
+    this.ready = false;
+    this.mode = 'chase';
+  }
+
   toggle(): void {
     this.mode = this.mode === 'chase' ? 'orbit' : 'chase';
   }
 
   drag(dx: number, dy: number): void {
-    this.yaw -= dx * 0.005;
-    this.pitch = Math.max(0.12, Math.min(1.25, this.pitch + dy * 0.004));
+    const delta = orbitDelta(dx, dy, this.invertY);
+    this.yaw += delta.yaw;
+    this.pitch = Math.max(0.08, Math.min(1.15, this.pitch + delta.pitch));
     this.mode = 'orbit';
   }
 
@@ -48,18 +58,23 @@ export class CameraRig {
       this.photoTarget.copy(focus);
     }
     const look = focus.clone();
-    look.y += 1.35;
 
     let desired: THREE.Vector3;
     if (this.mode === 'chase' && !photo) {
       const back = this.distance;
+      const noseX = Math.sin(vehicleYaw);
+      const noseZ = Math.cos(vehicleYaw);
+      look.x += noseX * 4.2;
+      look.z += noseZ * 4.2;
+      look.y = terrainHeight(look.x, look.z) + 1.15;
       desired = new THREE.Vector3(
-        focus.x - Math.sin(vehicleYaw) * back,
-        focus.y + 2.4 + this.distance * 0.18,
-        focus.z - Math.cos(vehicleYaw) * back,
+        focus.x - noseX * back,
+        Math.max(focus.y + 2.8, terrainHeight(focus.x - noseX * back, focus.z - noseZ * back) + 2.2),
+        focus.z - noseZ * back,
       );
       this.yaw = vehicleYaw;
     } else {
+      look.y += 1.1;
       const cosPitch = Math.cos(this.pitch);
       desired = new THREE.Vector3(
         look.x + Math.sin(this.yaw) * Math.cos(this.pitch) * this.distance,
@@ -73,7 +88,7 @@ export class CameraRig {
       this.look.copy(look);
       this.ready = true;
     }
-    const blend = 1 - Math.exp(-dt * (photo ? 6 : 4.5));
+    const blend = 1 - Math.exp(-dt * (photo ? 5 : 3.4));
     this.smooth.lerp(desired, blend);
     this.look.lerp(look, blend);
     this.camera.position.copy(this.smooth);

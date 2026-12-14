@@ -15,7 +15,8 @@ export const MAP_HALF = MAP_SIZE / 2;
 
 export const LAKE = { x: -8, z: 122, radius: 54, level: 10.2 };
 export const SNOW_LINE = 60;
-export const CAMP = { x: 82, z: 150, yaw: 0 };
+/** Nose points down the camp road, toward the first gate. */
+export const CAMP = { x: 82, z: 150, yaw: Math.atan2(8, 32) };
 
 export const GARAGE = { x: CAMP.x + 16, z: CAMP.z + 4 };
 
@@ -51,7 +52,7 @@ export const MUD: { x: number; z: number; rx: number; rz: number; rot: number }[
   { x: 148, z: 88, rx: 10, rz: 8, rot: 0.1 },
 ];
 
-const ROAD: { x: number; z: number }[] = [
+export const ROAD: { x: number; z: number }[] = [
   { x: 82, z: 150 },
   { x: 74, z: 118 },
   { x: 58, z: 86 },
@@ -59,6 +60,20 @@ const ROAD: { x: number; z: number }[] = [
   { x: 70, z: 18 },
   { x: 78, z: -8 },
 ];
+
+/** Shelf height at the first three knots. Later knots keep the raw mountain. */
+const ROAD_SHELF = [15.2, 17.4, 20.2];
+
+/**
+ * Straight on from camp, past the first bend, so holding W does not
+ * launch the truck into the cut bank.
+ */
+const STRAIGHT_SHELF = {
+  a: { x: 74, z: 118 },
+  b: { x: 64, z: 78 },
+  ha: 17.4,
+  hb: 19.2,
+};
 
 function gauss(x: number, z: number, cx: number, cz: number, amp: number, sigma: number): number {
   const dx = x - cx;
@@ -109,11 +124,58 @@ export function baseHeight(x: number, z: number): number {
   }
 
   h = flatten(h, x, z, CAMP.x, CAMP.z, 16, 15.2, 12);
+  h = blendRoadShelf(h, x, z);
 
   const edge = Math.min(MAP_HALF - Math.abs(x), MAP_HALF - Math.abs(z));
   if (edge < 16) h += (1 - edge / 16) * 26;
 
   return h;
+}
+
+/** Shave the first stretch of trail into a grade the stock truck can drive. */
+function blendRoadShelf(height: number, x: number, z: number): number {
+  let bestDist = Infinity;
+  let target = height;
+  for (let i = 0; i < ROAD_SHELF.length - 1; i++) {
+    const a = ROAD[i];
+    const b = ROAD[i + 1];
+    const abx = b.x - a.x;
+    const abz = b.z - a.z;
+    const len2 = abx * abx + abz * abz;
+    const t = len2 === 0 ? 0 : clamp(((x - a.x) * abx + (z - a.z) * abz) / len2, 0, 1);
+    const dist = Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t));
+    if (dist < bestDist) {
+      bestDist = dist;
+      target = lerp(ROAD_SHELF[i], ROAD_SHELF[i + 1], t);
+    }
+  }
+  const straight = shelfSegment(x, z, STRAIGHT_SHELF.a, STRAIGHT_SHELF.b, STRAIGHT_SHELF.ha, STRAIGHT_SHELF.hb);
+  if (straight && straight.dist < bestDist) {
+    bestDist = straight.dist;
+    target = straight.height;
+  }
+  if (bestDist > 11) return height;
+  const pull = 1 - smoothstep(4.2, 11, bestDist);
+  return lerp(height, target, pull);
+}
+
+function shelfSegment(
+  x: number,
+  z: number,
+  a: { x: number; z: number },
+  b: { x: number; z: number },
+  ha: number,
+  hb: number,
+): { dist: number; height: number } | null {
+  const abx = b.x - a.x;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + abz * abz;
+  if (len2 === 0) return null;
+  const t = clamp(((x - a.x) * abx + (z - a.z) * abz) / len2, 0, 1);
+  return {
+    dist: Math.hypot(x - (a.x + abx * t), z - (a.z + abz * t)),
+    height: lerp(ha, hb, t),
+  };
 }
 
 function closestKnot(x: number, z: number): {
@@ -322,12 +384,12 @@ function mix(a: BiomeColor, b: BiomeColor, t: number): BiomeColor {
 }
 
 const COLORS = {
-  grass: { r: 0.2, g: 0.46, b: 0.16 },
-  grassDark: { r: 0.12, g: 0.3, b: 0.1 },
-  dirt: { r: 0.4, g: 0.3, b: 0.18 },
-  mud: { r: 0.16, g: 0.11, b: 0.07 },
-  rock: { r: 0.42, g: 0.4, b: 0.37 },
-  rockDark: { r: 0.28, g: 0.27, b: 0.26 },
+  grass: { r: 0.18, g: 0.46, b: 0.1 },
+  grassDark: { r: 0.09, g: 0.28, b: 0.06 },
+  dirt: { r: 0.46, g: 0.28, b: 0.1 },
+  mud: { r: 0.18, g: 0.12, b: 0.07 },
+  rock: { r: 0.48, g: 0.44, b: 0.38 },
+  rockDark: { r: 0.3, g: 0.27, b: 0.24 },
   snow: { r: 0.86, g: 0.89, b: 0.92 },
   sand: { r: 0.72, g: 0.64, b: 0.45 },
   bed: { r: 0.32, g: 0.36, b: 0.28 },

@@ -133,27 +133,33 @@ describe('the truck on the camp pad', () => {
     const terrain = createTerrainBody(world);
     const rig = new Rig(world, spec, zeroUpgrades(), CAMP.x, terrainHeight(CAMP.x, CAMP.z) + 2.2, CAMP.z, CAMP.yaw);
     const idle = {
-      throttle: 0, steer: 0, brake: 0, handbrake: false,
+      throttle: 0, steerRight: 0, brake: 0, handbrake: false,
       lowRange: false, frontLock: false, rearLock: false, psi: 22,
     };
     for (let i = 0; i < 90; i++) {
       const samples = rig.contacts.map((contact) => sampleWheel(contact, terrain.id));
       rig.apply(idle, samples);
       world.step(1 / 60);
+      rig.postStep(1 / 60);
       rig.capture();
     }
     expect(rig.contacts.filter((contact) => contact.inContact).length).toBeGreaterThanOrEqual(3);
     expect(Math.abs(rig.body.position.y - terrainHeight(CAMP.x, CAMP.z))).toBeLessThan(3);
-    const z0 = rig.body.position.z;
+    const start = { x: rig.body.position.x, z: rig.body.position.z };
+    const nose = rig.forward();
     for (let i = 0; i < 180; i++) {
       const samples = rig.contacts.map((contact) => sampleWheel(contact, terrain.id));
       rig.apply({ ...idle, throttle: 1 }, samples);
       world.step(1 / 60);
-      rig.postStep(0, 1 / 60);
+      rig.postStep(1 / 60);
       rig.capture();
     }
-    // Camp yaw points the nose toward -Z.
-    expect(rig.body.position.z).toBeLessThan(z0 - 4);
+    const moved =
+      (rig.body.position.x - start.x) * nose.x + (rig.body.position.z - start.z) * nose.z;
+    expect(moved).toBeGreaterThan(6);
+    const up = new CANNON.Vec3(0, 1, 0);
+    rig.body.vectorToWorldFrame(up, up);
+    expect(up.y).toBeGreaterThan(0.75);
     rig.destroy();
   });
 });
@@ -162,7 +168,7 @@ describe('scatter', () => {
   it('plants a forest and keeps trees out of the lake', () => {
     const trees = scatterTrees();
     expect(trees.length).toBeGreaterThan(400);
-    expect(trees.length).toBeLessThan(2200);
+    expect(trees.length).toBeLessThan(6500);
     for (const tree of trees) {
       expect(waterDepth(tree.x, tree.z, terrainHeight(tree.x, tree.z))).toBeLessThan(0.2);
     }

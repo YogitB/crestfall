@@ -100,6 +100,7 @@ export interface BoulderCluster {
 
 /** Hand-placed piles. Exact rocks are jittered from a fixed seed in scatter.ts. */
 export const BOULDER_CLUSTERS: BoulderCluster[] = [
+  { x: 102, z: 124, count: 6, radius: 6, minSize: 0.35, maxSize: 0.85 },
   { x: 72, z: 18, count: 10, radius: 14, minSize: 0.45, maxSize: 1.15 },
   { x: 96, z: -4, count: 12, radius: 16, minSize: 0.55, maxSize: 1.45 },
   { x: 48, z: 22, count: 7, radius: 10, minSize: 0.4, maxSize: 1.05 },

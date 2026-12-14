@@ -15,6 +15,7 @@ export interface Handlers {
   buyPaint(id: string): void;
   selectPaint(id: string): void;
   dismiss(which: 'help' | 'journal'): void;
+  setInvertY(on: boolean): void;
 }
 
 export interface HudState {
@@ -84,6 +85,7 @@ export class Interface {
           <button data-ui="help">Controls</button>
           <button data-ui="quit">Title</button>
         </div>
+        <label class="check"><input type="checkbox" data-invert-y /> Invert camera Y</label>
       </div>
       <div id="journal" class="panel screen hidden"></div>
       <div id="garage" class="panel screen garage hidden"></div>
@@ -130,6 +132,10 @@ export class Interface {
     this.root.querySelector('[data-ui="recover"]')?.addEventListener('click', () => handlers.recover());
     this.root.querySelector('[data-ui="camp"]')?.addEventListener('click', () => handlers.camp());
     this.root.querySelector('[data-ui="quit"]')?.addEventListener('click', () => handlers.quit());
+    this.root.querySelector<HTMLInputElement>('[data-invert-y]')?.addEventListener('change', (event) => {
+      const box = event.currentTarget;
+      if (box instanceof HTMLInputElement) handlers.setInvertY(box.checked);
+    });
     this.fillHelp();
   }
 
@@ -142,8 +148,10 @@ export class Interface {
     this.toggle('#help', show);
   }
 
-  showPause(show: boolean): void {
+  showPause(show: boolean, invertCameraY = false): void {
     this.toggle('#pause', show);
+    const box = this.root.querySelector<HTMLInputElement>('[data-invert-y]');
+    if (box) box.checked = invertCameraY;
   }
 
   showJournal(show: boolean, save: SaveData): void {

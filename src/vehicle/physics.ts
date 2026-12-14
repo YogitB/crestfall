@@ -22,9 +22,9 @@ export const SNORKEL_BONUS = 1.3;
  * Mud and snow are where diffs, momentum, and the winch matter.
  */
 export const SURFACE_GRIP: Record<Surface, number> = {
-  rock: 1.08,
+  rock: 1.28,
   dirt: 1,
-  grass: 0.9,
+  grass: 1,
   sand: 0.58,
   snow: 0.46,
   mud: 0.3,
@@ -105,7 +105,7 @@ export interface GearRange {
 
 /** Low range is the crawler gear: more force, much less speed. */
 export function gearRange(low: boolean): GearRange {
-  return low ? { force: 2.4, speed: 0.38 } : { force: 1, speed: 1 };
+  return low ? { force: 2.8, speed: 0.42 } : { force: 1, speed: 1 };
 }
 
 export function isEngineStalled(depth: number, intake: number, hasSnorkel: boolean): boolean {

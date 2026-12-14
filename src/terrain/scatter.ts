@@ -1,6 +1,6 @@
 import { mulberry32 } from '../math';
 import { BOULDER_CLUSTERS } from './map';
-import { CAMP, MAP_HALF, SNOW_LINE, mudFactor, slopeAt, terrainHeight, waterDepth } from './world';
+import { CAMP, MAP_HALF, SNOW_LINE, mudFactor, roadFactor, slopeAt, terrainHeight, waterDepth } from './world';
 
 export interface TreeSpawn {
   x: number;
@@ -30,7 +30,7 @@ export interface BoulderSpawn {
   box: boolean;
 }
 
-const TREE_STEP = 6.2;
+const TREE_STEP = 4.2;
 
 export function scatterTrees(): TreeSpawn[] {
   const rng = mulberry32(2026);
@@ -43,19 +43,20 @@ export function scatterTrees(): TreeSpawn[] {
       const h = terrainHeight(px, pz);
       if (waterDepth(px, pz, h) > 0.12) continue;
       if (mudFactor(px, pz) > 0.55) continue;
-      if (Math.hypot(px - CAMP.x, pz - CAMP.z) < 20) continue;
+      if (Math.hypot(px - CAMP.x, pz - CAMP.z) < 16) continue;
+      if (roadFactor(px, pz) > 0.12) continue;
       const slope = slopeAt(px, pz);
       if (slope > 0.62) continue;
       if (h > SNOW_LINE + 4) continue;
       const forest = h < 36 && slope < 0.34;
-      const chance = forest ? 0.62 : h > SNOW_LINE - 6 ? 0.18 : 0.28;
+      const chance = forest ? 0.92 : h > SNOW_LINE - 6 ? 0.28 : 0.46;
       if (rng() > chance) continue;
-      const pine = h > 26 || rng() > 0.55;
+      const pine = h > 22 || rng() > 0.45;
       trees.push({
         x: px,
         y: h,
         z: pz,
-        scale: 0.75 + rng() * 0.7,
+        scale: 0.95 + rng() * 1.05,
         yaw: rng() * Math.PI * 2,
         kind: pine ? 'pine' : 'leaf',
         snowy: h > SNOW_LINE - 8,

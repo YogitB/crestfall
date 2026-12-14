@@ -1,3 +1,5 @@
+import { driveAxes } from './axes';
+
 export type Action =
   | 'range'
   | 'diffFront'
@@ -39,12 +41,14 @@ const KEY_ACTIONS: Record<string, Action> = {
  */
 export class Input {
   throttle = 0;
+  /** +1 is the driver's right. */
   steer = 0;
   brake = 0;
   handbrake = false;
-  touchThrottle = 0;
+  touchX = 0;
+  touchY = 0;
+  touchGas = 0;
   touchBrake = 0;
-  touchSteer = 0;
 
   private readonly down = new Set<string>();
   private readonly pressed = new Set<Action>();
@@ -99,8 +103,8 @@ export class Input {
         const rect = stick.getBoundingClientRect();
         const dx = (event.clientX - rect.left - rect.width / 2) / (rect.width / 2);
         const dy = (event.clientY - rect.top - rect.height / 2) / (rect.height / 2);
-        this.touchSteer = clamp(dx);
-        this.touchThrottle = clamp(-dy);
+        this.touchX = clamp(dx);
+        this.touchY = clamp(dy);
         knob.style.transform = `translate(${clamp(dx) * 28}px, ${clamp(dy) * 28}px)`;
       };
       stick.addEventListener('pointerdown', (event) => {
@@ -111,8 +115,8 @@ export class Input {
         if (stick.hasPointerCapture(event.pointerId)) move(event);
       });
       const reset = () => {
-        this.touchSteer = 0;
-        this.touchThrottle = 0;
+        this.touchX = 0;
+        this.touchY = 0;
         knob.style.transform = 'translate(0, 0)';
       };
       stick.addEventListener('pointerup', reset);
@@ -121,7 +125,7 @@ export class Input {
     root.querySelectorAll<HTMLElement>('[data-hold]').forEach((button) => {
       const hold = button.dataset.hold;
       const set = (value: number) => {
-        if (hold === 'gas') this.touchThrottle = Math.max(this.touchThrottle, value);
+        if (hold === 'gas') this.touchGas = value;
         if (hold === 'brake') this.touchBrake = value;
       };
       button.addEventListener('pointerdown', (event) => {
@@ -163,32 +167,25 @@ export class Input {
 
   /** Call once per frame so gamepad edges and analog axes stay current. */
   poll(): void {
-    const pad = navigator.getGamepads?.()[0];
-    let throttle = axisKey(this.down, ['KeyW', 'ArrowUp']) - axisKey(this.down, ['KeyS', 'ArrowDown']);
-    let steer = axisKey(this.down, ['KeyD', 'ArrowRight']) - axisKey(this.down, ['KeyA', 'ArrowLeft']);
-    let brake = this.down.has('Space') ? 1 : 0;
-    this.handbrake = this.down.has('Space');
-
-    if (Math.abs(this.touchThrottle) > 0.1) throttle = this.touchThrottle;
-    if (this.touchBrake > 0) {
-      brake = this.touchBrake;
-      if (throttle > 0) throttle = 0;
-    }
-    if (Math.abs(this.touchSteer) > 0.08) steer = this.touchSteer;
+    const pad = navigator.getGamepads?.()[0] ?? null;
+    const axes = driveAxes({
+      keyForward: axisKey(this.down, ['KeyW', 'ArrowUp']),
+      keyBack: axisKey(this.down, ['KeyS', 'ArrowDown']),
+      keyLeft: axisKey(this.down, ['KeyA', 'ArrowLeft']),
+      keyRight: axisKey(this.down, ['KeyD', 'ArrowRight']),
+      touchX: this.touchX,
+      touchY: this.touchY,
+      touchGas: this.touchGas,
+      touchBrake: this.touchBrake,
+      padX: pad?.axes[0] ?? 0,
+      padY: pad?.axes[1] ?? 0,
+      padGas: pad?.buttons[7]?.value ?? 0,
+      padBrake: pad?.buttons[6]?.value ?? 0,
+    });
+    this.handbrake = this.down.has('Space') || (pad?.buttons[1]?.pressed ?? false);
+    const brake = Math.max(this.down.has('Space') ? 1 : 0, this.touchBrake);
 
     if (pad) {
-      const axisX = pad.axes[0] ?? 0;
-      const axisY = pad.axes[1] ?? 0;
-      if (Math.abs(axisX) > 0.12) steer = axisX;
-      if (axisY < -0.12) throttle = Math.max(throttle, -axisY);
-      const gas = pad.buttons[7]?.value ?? 0;
-      const reverse = pad.buttons[6]?.value ?? 0;
-      if (gas > 0.05) throttle = Math.max(throttle, gas);
-      if (reverse > 0.05) {
-        brake = Math.max(brake, reverse);
-        if (gas < 0.05) throttle = Math.min(throttle, -reverse);
-      }
-      if (pad.buttons[1]?.pressed) this.handbrake = true;
       this.edgeButton(pad, 0, 'winch');
       this.edgeButton(pad, 2, 'recover');
       this.edgeButton(pad, 3, 'camera');
@@ -201,8 +198,8 @@ export class Input {
       this.edgeButton(pad, 15, 'psiUp');
     }
 
-    this.throttle = clamp(throttle);
-    this.steer = clamp(steer);
+    this.throttle = axes.throttle;
+    this.steer = axes.steerRight;
     this.brake = clamp(brake);
   }
 

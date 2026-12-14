@@ -241,6 +241,14 @@ body.photo .photo-hint {
 }
 .swatches button.selected { border-color: var(--amber); }
 
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  color: var(--muted);
+}
+
 @media (max-width: 800px) {
   h1 { font-size: 3.4rem; }
   .cards { grid-template-columns: 1fr 1fr; }

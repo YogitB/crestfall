@@ -41,6 +41,7 @@ A portfolio project by [Yogit Bharane](https://github.com/YogitB).
 | C | Chase camera / orbit camera |
 | Drag, scroll | Orbit and zoom |
 | P | Photo mode (hides the HUD) |
+| Esc, then Invert camera Y | Dragging up pitches the view down |
 | E | Garage, when you are at camp |
 | J | Trail journal |
 | M | Mute |

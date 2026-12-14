@@ -56,11 +56,12 @@ export class Game {
   private garageOpen = false;
   private journalOpen = false;
   private helpOpen = false;
-  private timeOfDay = 0.34;
+  private timeOfDay = 0.46;
   private activeTrail: string | null = null;
   private toast = '';
   private toastLife = 0;
-  private hint = 'Find the gold gates, or just point the nose uphill.';
+  private hint = 'Green gate ahead. W drives forward. A turns left, D turns right.';
+  private coach = 14;
   private stuck = 0;
   private accumulator = 0;
   private elapsed = 0;
@@ -78,9 +79,9 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     root.append(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, 700);
+    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.15, 700);
     this.rigCamera = new CameraRig(this.camera);
-    this.scene.fog = new THREE.Fog('#9eb0a4', 40, 260);
+    this.scene.fog = new THREE.Fog('#6b8e96', 170, 460);
     this.sky = new Sky(this.scene);
     const terrainBody = createTerrainBody(this.world);
     const terrain = buildTerrain(this.scene, this.world, terrainBody);
@@ -144,6 +145,13 @@ export class Game {
             this.step(STEP);
           }
         },
+        burst: (n: number) => {
+          const steps = Math.max(1, Math.min(30, n));
+          for (let i = 0; i < steps; i++) {
+            this.input.poll();
+            this.step(STEP);
+          }
+        },
         status: () => this.status(),
         addCoins: (n: number) => {
           this.save = { ...this.save, coins: this.save.coins + n };
@@ -165,7 +173,7 @@ export class Game {
     rig.apply(
       {
         throttle: driving ? this.input.throttle : 0,
-        steer: driving ? this.input.steer : 0,
+        steerRight: driving ? this.input.steer : 0,
         brake: driving ? this.input.brake : 0.2,
         handbrake: driving ? this.input.handbrake : false,
         lowRange: this.save.lowRange,
@@ -177,7 +185,7 @@ export class Game {
     );
     if (this.winch.attached) this.winch.pull(rig, dt);
     this.world.step(dt);
-    rig.postStep(driving ? this.input.steer : 0, dt);
+    rig.postStep(dt);
     rig.capture();
     if (driving) {
       this.feelTheGround(dt);
@@ -198,6 +206,7 @@ export class Game {
     const fog = this.scene.fog;
     if (fog instanceof THREE.Fog) {
       fog.color.setRGB(light.fog[0], light.fog[1], light.fog[2]);
+      fog.near = light.fogNear;
       fog.far = light.fogFar;
     }
     for (const spot of this.view.lights) spot.intensity = light.headlight * 6;
@@ -208,9 +217,10 @@ export class Game {
     const heading = Math.atan2(nose.x, -nose.z);
     const vehicleYaw = Math.atan2(nose.x, nose.z);
     const look = this.input.takeLook();
+    this.rigCamera.invertY = this.save.invertCameraY;
     if (this.mode === 'play' && (this.rigCamera.mode === 'orbit' || this.photo)) this.rigCamera.drag(look.x, look.y);
     this.rigCamera.zoom(this.input.takeZoom());
-    if (this.mode === 'menu' || this.boot < 1.2) this.rigCamera.cinematic(dt, this.elapsed);
+    if (this.mode === 'menu') this.rigCamera.cinematic(dt, this.elapsed);
     else {
       const move = new THREE.Vector3();
       if (this.photo) {
@@ -280,6 +290,11 @@ export class Game {
     const nearCamp = Math.hypot(rig.body.position.x - GARAGE.x, rig.body.position.z - GARAGE.z) < 18;
     if (rig.body.position.y < 2 || Math.abs(rig.body.position.x) > MAP_HALF - 6 || Math.abs(rig.body.position.z) > MAP_HALF - 6) {
       this.recover();
+      return;
+    }
+    if (this.coach > 0 && up.y > 0.75 && !rig.stalled) {
+      this.coach -= dt;
+      this.hint = 'Green gate ahead. W drives forward. A turns left, D turns right.';
       return;
     }
     if (up.y < 0.35) this.hint = 'Rolled over. V puts you back on the tires.';
@@ -395,6 +410,7 @@ export class Game {
         this.audio.start();
         this.mode = 'play';
         this.paused = false;
+        this.rigCamera.cut();
         this.ui.showMenu(false);
       },
       resume: () => this.setPaused(false),
@@ -427,6 +443,11 @@ export class Game {
         if (which === 'help') this.helpOpen = false;
         if (which === 'journal') this.journalOpen = false;
       },
+      setInvertY: (on) => {
+        this.save = { ...this.save, invertCameraY: on };
+        this.rigCamera.invertY = on;
+        this.persist();
+      },
     };
   }
 
@@ -456,14 +477,14 @@ export class Game {
     this.garageOpen = false;
     this.journalOpen = false;
     this.helpOpen = false;
-    this.ui.showPause(paused && this.mode === 'play');
+    this.ui.showPause(paused && this.mode === 'play', this.save.invertCameraY);
     this.ui.showGarage(false, null);
     this.ui.showJournal(false, this.save);
     this.ui.showHelp(false);
   }
 
   private simulating(): boolean {
-    return this.mode === 'play' && this.boot >= 1.2 && !this.paused && !this.photo && !this.garageOpen && !this.journalOpen && !this.helpOpen && !document.hidden;
+    return this.mode === 'play' && !this.paused && !this.photo && !this.garageOpen && !this.journalOpen && !this.helpOpen && !document.hidden;
   }
 
   private overlay(): boolean {

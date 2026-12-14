@@ -124,11 +124,20 @@ function buildSnorkel(build: TunedVehicle): THREE.Mesh {
 
 function buildWheel(radius: number, width: number, rubber: THREE.Material, metal: THREE.Material): THREE.Group {
   const group = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 16), rubber);
+  const tire = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, width, 18), rubber);
   tire.rotation.z = Math.PI / 2;
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.52, radius * 0.52, width + 0.02, 10), metal);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.48, radius * 0.48, width * 0.72, 8), metal);
   rim.rotation.z = Math.PI / 2;
-  group.add(tire, rim);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.16, radius * 0.16, width + 0.04, 8), metal);
+  hub.rotation.z = Math.PI / 2;
+  group.add(tire, rim, hub);
+  for (let i = 0; i < 6; i++) {
+    const lug = new THREE.Mesh(new THREE.BoxGeometry(radius * 0.22, width * 0.92, radius * 0.16), rubber);
+    const ang = (i / 6) * Math.PI * 2;
+    lug.position.set(0, Math.cos(ang) * radius * 0.92, Math.sin(ang) * radius * 0.92);
+    lug.lookAt(0, lug.position.y * 2, lug.position.z * 2);
+    group.add(lug);
+  }
   return group;
 }
 
@@ -144,22 +153,33 @@ function buildJeep(art: THREE.Group, build: TunedVehicle, paint: Mat, dark: Mat,
   const L = build.bodyLength;
   const W = build.bodyWidth;
   const H = build.bodyHeight;
-  box(art, W, H * 0.45, L, 0, 0.12, 0, paint);
-  box(art, W * 0.92, H * 0.28, L * 0.42, 0, H * 0.4, L * 0.22, paint);
-  box(art, W * 0.86, H * 0.55, L * 0.38, 0, H * 0.55, -L * 0.08, dark);
-  box(art, W * 0.7, H * 0.42, 0.06, 0, H * 0.62, L * 0.08, glass);
-  box(art, W * 1.08, 0.1, 0.28, 0, 0.22, L * 0.48, dark);
-  box(art, 0.08, 0.16, 0.1, -W * 0.28, 0.38, L * 0.46, glow);
-  box(art, 0.08, 0.16, 0.1, W * 0.28, 0.38, L * 0.46, glow);
-  box(art, W * 0.9, 0.08, 0.12, 0, 0.2, -L * 0.48, dark);
-  const spare = new THREE.Mesh(new THREE.CylinderGeometry(build.wheelRadius * 0.72, build.wheelRadius * 0.72, 0.16, 12), dark);
+  const wb = build.wheelbase;
+  box(art, W * 0.86, H * 0.38, L * 0.92, 0, 0.22, 0, paint);
+  box(art, W * 0.84, H * 0.2, L * 0.42, 0, H * 0.36, L * 0.26, paint);
+  box(art, W * 0.78, H * 0.16, L * 0.18, 0, H * 0.48, L * 0.34, dark);
+  box(art, W * 0.8, H * 0.58, L * 0.34, 0, H * 0.62, -L * 0.02, paint);
+  box(art, W * 0.7, H * 0.08, L * 0.36, 0, H * 0.94, -L * 0.02, dark);
+  box(art, W * 0.7, H * 0.36, 0.05, 0, H * 0.72, L * 0.15, glass);
+  box(art, W * 0.62, H * 0.28, 0.04, 0, H * 0.66, -L * 0.18, glass);
+  box(art, W * 1.02, 0.16, 0.22, 0, 0.28, L * 0.48, dark);
+  box(art, W * 0.55, 0.22, 0.06, 0, 0.32, L * 0.5, metal);
+  box(art, 0.16, 0.12, 0.08, -W * 0.28, 0.4, L * 0.5, glow);
+  box(art, 0.16, 0.12, 0.08, W * 0.28, 0.4, L * 0.5, glow);
+  box(art, W * 0.9, 0.12, 0.18, 0, 0.24, -L * 0.48, dark);
+  for (const side of [-1, 1]) {
+    for (const end of [1, -1]) {
+      box(art, 0.28, 0.22, wb * 0.38, side * W * 0.52, 0.38, end * wb * 0.38, dark);
+    }
+    box(art, 0.08, 0.16, 0.22, side * W * 0.48, H * 0.7, L * 0.12, dark);
+  }
+  const spare = new THREE.Mesh(new THREE.CylinderGeometry(build.wheelRadius * 0.78, build.wheelRadius * 0.78, 0.18, 14), dark);
   spare.rotation.x = Math.PI / 2;
-  spare.position.set(0, H * 0.45, -L * 0.5);
+  spare.position.set(0, H * 0.55, -L * 0.5);
   art.add(spare);
   for (const side of [-1, 1]) {
-    box(art, 0.08, H * 0.7, 0.08, side * W * 0.42, H * 0.55, -L * 0.05, metal);
+    box(art, 0.07, H * 0.72, 0.07, side * W * 0.4, H * 0.62, -L * 0.04, metal);
   }
-  box(art, W * 0.7, 0.06, 0.08, 0, H * 0.9, -L * 0.05, metal);
+  box(art, W * 0.72, 0.06, 0.08, 0, H * 1.02, -L * 0.04, metal);
 }
 
 function buildPickup(art: THREE.Group, build: TunedVehicle, paint: Mat, dark: Mat, metal: Mat, glass: Mat, glow: Mat): void {

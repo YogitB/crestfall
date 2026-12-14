@@ -13,13 +13,14 @@ export interface Daylight {
   hemi: number;
   headlight: number;
   exposure: number;
+  fogNear: number;
   fogFar: number;
 }
 
 const NIGHT_TOP: [number, number, number] = [0.02, 0.03, 0.07];
-const DAY_TOP: [number, number, number] = [0.28, 0.48, 0.78];
+const DAY_TOP: [number, number, number] = [0.15, 0.38, 0.78];
 const NIGHT_HORIZON: [number, number, number] = [0.05, 0.06, 0.1];
-const DAY_HORIZON: [number, number, number] = [0.72, 0.8, 0.78];
+const DAY_HORIZON: [number, number, number] = [0.55, 0.72, 0.78];
 const SUNSET_HORIZON: [number, number, number] = [0.86, 0.42, 0.22];
 
 /** `time` is 0..1 around the clock. 0.5 is noon. */
@@ -37,14 +38,15 @@ export function daylight(time: number): Daylight {
     dir: { x: across / length, y: y / length, z: 0.35 / length },
     skyTop: mix3(NIGHT_TOP, DAY_TOP, day),
     skyHorizon: mix3(mix3(NIGHT_HORIZON, DAY_HORIZON, day), SUNSET_HORIZON, sunset * (1 - day)),
-    fog: mix3([0.04, 0.05, 0.08], [0.62, 0.7, 0.68], day),
-    sun: mix3([0.55, 0.62, 0.8], [1, 0.95, 0.86], day),
-    ambient: lerp(0.04, 0.14, day),
-    sunIntensity: lerp(0.06, 1.45, day),
-    hemi: lerp(0.05, 0.22, day),
+    fog: mix3([0.04, 0.06, 0.1], [0.42, 0.58, 0.62], day),
+    sun: mix3([0.55, 0.62, 0.8], [1, 0.94, 0.82], day),
+    ambient: lerp(0.04, 0.13, day),
+    sunIntensity: lerp(0.08, 2.15, day),
+    hemi: lerp(0.06, 0.28, day),
     headlight: 1 - smoothstep(0.12, 0.5, day),
-    exposure: lerp(0.72, 1.05, day),
-    fogFar: lerp(120, 280, day),
+    exposure: lerp(0.7, 0.92, day),
+    fogNear: lerp(80, 170, day),
+    fogFar: lerp(220, 460, day),
   };
 }
 

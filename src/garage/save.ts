@@ -19,6 +19,8 @@ export interface SaveData {
   lowRange: boolean;
   frontLock: boolean;
   rearLock: boolean;
+  /** Dragging the mouse up pitches the view down when this is on. */
+  invertCameraY: boolean;
 }
 
 export interface StorageLike {
@@ -42,6 +44,7 @@ export function defaultSave(): SaveData {
     lowRange: false,
     frontLock: false,
     rearLock: false,
+    invertCameraY: false,
   };
 }
 
@@ -121,6 +124,7 @@ export function sanitizeSave(value: unknown): SaveData {
     lowRange: raw.lowRange === true,
     frontLock: raw.frontLock === true,
     rearLock: raw.rearLock === true,
+    invertCameraY: raw.invertCameraY === true,
   };
 }
 

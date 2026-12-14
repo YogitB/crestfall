@@ -58,23 +58,23 @@ function placeGate(
   const cloth = new THREE.MeshStandardMaterial({
     color: kind === 'start' ? COLORS[trail.difficulty] : '#f4efe4',
     emissive: kind === 'start' ? COLORS[trail.difficulty] : '#000000',
-    emissiveIntensity: kind === 'start' ? 0.25 : 0,
+    emissiveIntensity: kind === 'start' ? 0.7 : 0.15,
     side: THREE.DoubleSide,
     roughness: 0.6,
   });
   for (const side of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 2.6, 6), wood);
-    post.position.set(side * 2.1, 1.3, 0);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.4, 6), wood);
+    post.position.set(side * 2.4, 2.2, 0);
     post.castShadow = true;
     group.add(post);
   }
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.12, 0.12), wood);
-  bar.position.y = 2.5;
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.14, 0.14), wood);
+  bar.position.y = 4.2;
   group.add(bar);
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.7), cloth);
-  banner.position.y = 2.05;
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), cloth);
+  banner.position.y = 3.5;
   group.add(banner);
-  group.add(makeLabel(kind === 'start' ? trail.name : 'Finish', 0, 3.15, 0));
+  group.add(makeLabel(kind === 'start' ? trail.name : 'Finish', 0, 4.9, 0));
   group.position.set(x, y, z);
   scene.add(group);
   return { trail, mesh: group, x, z, kind };

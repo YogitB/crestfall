@@ -2,7 +2,7 @@ import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
 import { hash2 } from '../math';
 import { heightMatrix } from './collider';
-import { GARAGE, LAKE, MAP_HALF, MAP_SEGMENTS, MAP_SIZE, biomeColor, riverRibbon, terrainHeight } from './world';
+import { GARAGE, LAKE, MAP_HALF, MAP_SEGMENTS, MAP_SIZE, ROAD, biomeColor, riverRibbon, terrainHeight } from './world';
 import { scatterBoulders, scatterRocks, scatterTrees } from './scatter';
 import { AnchorField } from '../winch/Winch';
 
@@ -64,7 +64,7 @@ export function buildTerrain(scene: THREE.Scene, world: CANNON.World, terrainBod
       const b = i + (j + 1) * points;
       const c = i + 1 + j * points;
       const d = i + 1 + (j + 1) * points;
-      indices.push(a, b, c, c, b, d);
+      indices.push(a, c, b, c, d, b);
     }
   }
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -73,14 +73,11 @@ export function buildTerrain(scene: THREE.Scene, world: CANNON.World, terrainBod
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  const terrain = new THREE.Mesh(
-    geo,
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 1,
-      metalness: 0,
-    }),
-  );
+  const terrainMat = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    fog: false,
+  });
+  const terrain = new THREE.Mesh(geo, terrainMat);
   terrain.receiveShadow = true;
   terrain.castShadow = true;
   scene.add(terrain);
@@ -160,16 +157,19 @@ function buildWater(scene: THREE.Scene): THREE.Mesh[] {
 
 function buildTrees(scene: THREE.Scene, anchors: AnchorField): { update(camera: THREE.Vector3): void } {
   const trees = scatterTrees();
-  const trunkGeo = new THREE.CylinderGeometry(0.12, 0.18, 1.8, 5);
-  const pineGeo = new THREE.ConeGeometry(1.25, 3.1, 6);
-  const leafGeo = new THREE.IcosahedronGeometry(1.15, 0);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6d5138', roughness: 0.9 });
-  const pineMat = new THREE.MeshStandardMaterial({ color: '#3c7a45', roughness: 0.8 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#5c9144', roughness: 0.8 });
+  const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 2.1, 5);
+  const pineGeo = new THREE.ConeGeometry(1.45, 3.4, 6);
+  const topGeo = new THREE.ConeGeometry(1.05, 2.2, 6);
+  const leafGeo = new THREE.IcosahedronGeometry(1.35, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#6a4e34', roughness: 0.9 });
+  const pineMat = new THREE.MeshStandardMaterial({ color: '#2f6b3c', roughness: 0.82 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#4e8a3c', roughness: 0.82 });
   const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
   const pines = new THREE.InstancedMesh(pineGeo, pineMat, trees.length);
+  const tops = new THREE.InstancedMesh(topGeo, pineMat, trees.length);
   const leaves = new THREE.InstancedMesh(leafGeo, leafMat, trees.length);
   pines.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
+  tops.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
   leaves.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(trees.length * 3), 3);
   const dummy = new THREE.Object3D();
   const pineColor = new THREE.Color();
@@ -186,19 +186,26 @@ function buildTrees(scene: THREE.Scene, anchors: AnchorField): { update(camera: 
     if (tree.kind === 'pine') {
       pines.setMatrixAt(i, dummy.matrix);
       leaves.setMatrixAt(i, hidden());
-      pineColor.set(tree.snowy ? '#d5e2dc' : '#3f8a48');
+      dummy.position.y = tree.y + 3.7 * tree.scale;
+      dummy.scale.setScalar(tree.scale * 0.72);
+      dummy.updateMatrix();
+      tops.setMatrixAt(i, dummy.matrix);
+      pineColor.set(tree.snowy ? '#d5e2dc' : '#2f7a40');
       pines.setColorAt(i, pineColor);
+      tops.setColorAt(i, pineColor);
     } else {
       leaves.setMatrixAt(i, dummy.matrix);
       pines.setMatrixAt(i, hidden());
-      leafColor.set('#6aa354');
+      tops.setMatrixAt(i, hidden());
+      leafColor.set('#5a9a48');
       leaves.setColorAt(i, leafColor);
     }
     anchors.add({ x: tree.x, y: tree.y + 1.5, z: tree.z, kind: 'tree' });
   });
   if (pines.instanceColor) pines.instanceColor.needsUpdate = true;
+  if (tops.instanceColor) tops.instanceColor.needsUpdate = true;
   if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
-  for (const mesh of [trunks, pines, leaves]) {
+  for (const mesh of [trunks, pines, tops, leaves]) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   }
@@ -211,8 +218,8 @@ function buildTrees(scene: THREE.Scene, anchors: AnchorField): { update(camera: 
         const dx = camera.x - tree.x;
         const dz = camera.z - tree.z;
         const dist = dx * dx + dz * dz;
-        const far = dist > 165 * 165;
-        const mid = dist > 80 * 80;
+        const far = dist > 240 * 240;
+        const mid = dist > 130 * 130;
         dummy.position.set(tree.x, tree.y + 0.9 * tree.scale, tree.z);
         dummy.rotation.set(0, tree.yaw, 0);
         dummy.scale.set(far || mid ? 0 : tree.scale, far || mid ? 0 : tree.scale, far || mid ? 0 : tree.scale);
@@ -222,11 +229,19 @@ function buildTrees(scene: THREE.Scene, anchors: AnchorField): { update(camera: 
         const canopy = far ? 0 : tree.scale * (mid ? 0.85 : 1);
         dummy.scale.setScalar(canopy);
         dummy.updateMatrix();
-        if (tree.kind === 'pine') pines.setMatrixAt(i, dummy.matrix);
-        else leaves.setMatrixAt(i, dummy.matrix);
+        if (tree.kind === 'pine') {
+          pines.setMatrixAt(i, dummy.matrix);
+          dummy.position.y = tree.y + 3.7 * tree.scale;
+          dummy.scale.setScalar(canopy * 0.72);
+          dummy.updateMatrix();
+          tops.setMatrixAt(i, dummy.matrix);
+        } else {
+          leaves.setMatrixAt(i, dummy.matrix);
+        }
       });
       trunks.instanceMatrix.needsUpdate = true;
       pines.instanceMatrix.needsUpdate = true;
+      tops.instanceMatrix.needsUpdate = true;
       leaves.instanceMatrix.needsUpdate = true;
     },
   };
@@ -253,7 +268,7 @@ function buildRocks(scene: THREE.Scene): void {
     dummy.scale.setScalar(rock.scale);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
-    color.set(rock.y > 60 ? '#d5ddd8' : '#6a6762');
+    color.set(rock.y > 60 ? '#d8e0dc' : i % 3 === 0 ? '#5c564e' : '#746c62');
     mesh.setColorAt(i, color);
   });
   mesh.receiveShadow = true;
@@ -337,6 +352,34 @@ function buildCamp(scene: THREE.Scene): void {
   ring.rotation.x = Math.PI / 2;
   ring.position.set(CAMP_FIRE.x, terrainHeight(CAMP_FIRE.x, CAMP_FIRE.z) + 0.15, CAMP_FIRE.z);
   scene.add(ring);
+  plantTrailPosts(scene);
+}
+
+/** White stakes along the first stretch of the camp road, so the way out is obvious. */
+function plantTrailPosts(scene: THREE.Scene): void {
+  const stake = new THREE.MeshStandardMaterial({ color: '#f2efe6', roughness: 0.7 });
+  const cap = new THREE.MeshStandardMaterial({ color: '#e07a3d', emissive: '#e07a3d', emissiveIntensity: 0.35, roughness: 0.5 });
+  const points = ROAD.slice(0, 3);
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const n = Math.max(1, Math.round(len / 8));
+    const px = -(b.z - a.z) / (len || 1);
+    const pz = (b.x - a.x) / (len || 1);
+    for (let s = 0; s <= n; s++) {
+      const t = s / n;
+      const x = a.x + (b.x - a.x) * t + px * 3.4;
+      const z = a.z + (b.z - a.z) * t + pz * 3.4;
+      const y = terrainHeight(x, z);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.35, 5), stake);
+      post.position.set(x, y + 0.65, z);
+      post.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), cap);
+      head.position.set(x, y + 1.35, z);
+      scene.add(post, head);
+    }
+  }
 }
 
 const CAMP_FIRE = { x: GARAGE.x - 4, z: GARAGE.z + 8 };

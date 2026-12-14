@@ -63,8 +63,8 @@ export class Sky {
     this.sun.shadow.normalBias = 0.035;
     scene.add(this.sun, this.sun.target);
 
-    this.hemi = new THREE.HemisphereLight('#b7d4ee', '#3d4a32', 0.4);
-    this.ambient = new THREE.AmbientLight('#d7e4ef', 0.2);
+    this.hemi = new THREE.HemisphereLight('#9ec0ea', '#3a6a32', 0.45);
+    this.ambient = new THREE.AmbientLight('#fff4e4', 0.28);
     scene.add(this.hemi, this.ambient);
 
     const cloudMap = cloudTexture();
@@ -106,7 +106,7 @@ export class Sky {
       cloud.position.x += dt * (1.2 + i * 0.15);
       if (cloud.position.x > focus.x + 180) cloud.position.x = focus.x - 180;
       const mat = cloud.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.12 + light.day * 0.32;
+      mat.opacity = 0.18 + light.day * 0.28;
     }
     return light;
   }
